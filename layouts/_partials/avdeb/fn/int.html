@@ -1,0 +1,10 @@
+{{- /* (dict "v" value "min" n "max" n "d" fallback) → int clamped to min..max. */ -}}
+{{- $r := .d -}}
+{{- if ne (printf "%T" .v) "bool" -}}
+  {{- $s := trim (string .v) " " -}}
+  {{- if findRE `^-?\d+(\.\d+)?$` $s -}}
+    {{- $r = int (math.Round (float $s)) -}}
+    {{- $r = int (math.Max .min (math.Min .max $r)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $r -}}

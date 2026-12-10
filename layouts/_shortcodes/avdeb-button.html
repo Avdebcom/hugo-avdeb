@@ -1,0 +1,4 @@
+{{- /* {{< avdeb-button href="/creators/cleo/" label="Visit my shop" variant="outline" align="center" >}} */ -}}
+{{- $p := dict -}}
+{{- if .IsNamedParams }}{{ $p = .Params }}{{ else }}{{ with .Get 0 }}{{ $p = dict "href" . }}{{ end }}{{ with .Get 1 }}{{ $p = merge $p (dict "label" .) }}{{ end }}{{ end -}}
+{{- partial "avdeb/button.html" $p -}}

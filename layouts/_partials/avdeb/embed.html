@@ -1,0 +1,88 @@
+{{- /*
+  (dict "params" attributes "kind" "products|product") → the embed's HTML. Same markup and BEM classes
+  as every other AVDEB integration, so assets/avdeb/avdeb.css styles it. Values are escaped by Go's
+  html/template; URLs are validated (avdeb.com only), style values are numbers and hex colours only.
+*/ -}}
+{{- $d := partial "avdeb/data.html" . -}}
+{{- $o := $d.options -}}
+{{- $cards := $d.cards -}}
+{{- if not $cards -}}
+  {{- printf "<!-- AVDEB Products: nothing to show for this embed -->" | safeHTML -}}
+{{- else -}}
+{{- $single := eq $o.mode "product" -}}
+{{- $layout := cond $single "single" $o.layout -}}
+{{- $carousel := eq $layout "carousel" -}}
+{{- $columns := 1 -}}
+{{- if and (not $single) (ne $layout "list") }}{{ $columns = int (math.Max 1 (math.Min $o.columns (len $cards))) }}{{ end -}}
+{{- $featuredFirst := cond $single (ne $o.variant "card") (eq $layout "spotlight") -}}
+{{- $heading := cond $single "" $o.heading -}}
+{{- $intro := cond $single "" $o.intro -}}
+{{- $label := $heading | default (cond $single (index $cards 0).title "") | default (i18n "avdeb_products" | default "AVDEB products") -}}
+{{- $target := cond $o.newtab "_blank" "" -}}
+{{- $h := $o.level -}}
+{{- $hc := int (math.Min 6 (add $h 1)) -}}
+{{- $ratio := index (dict "square" "1 / 1" "portrait" "4 / 5" "landscape" "4 / 3") $o.imageratio -}}
+{{- $style := printf "--_avdeb-cols:%d;--_avdeb-radius:%dpx;--_avdeb-ratio:%s" $columns $o.radius $ratio -}}
+{{- with $o.accentcolor }}{{ $style = print $style ";--_avdeb-accent:" . }}{{ end -}}
+{{- $classes := slice "avdeb" (print "avdeb--" $layout) -}}
+{{- if $single }}{{ $classes = $classes | append (print "avdeb--" $o.variant) }}{{ end -}}
+{{- $classes = $classes | append (print "avdeb--" $o.cardstyle) "not-prose" -}}
+{{- partial "avdeb/assets.html" (dict "settings" $d.settings "carousel" $carousel "where" "body") -}}
+<section class="{{ delimit $classes " " }}" data-theme="{{ $o.theme }}"{{ if $carousel }} data-avdeb-carousel{{ end }} style="{{ $style | safeCSS }}" aria-label="{{ $label }}">
+{{- if or $heading $intro $d.viewAll $carousel -}}
+<header class="avdeb__header">
+  {{- if or $heading $intro -}}
+  <div class="avdeb__titles">
+    {{- with $heading }}{{ printf "<h%d class=\"avdeb__heading\">%s</h%d>" $h (. | htmlEscape) $h | safeHTML }}{{ end -}}
+    {{- with $intro }}<p class="avdeb__intro">{{ . }}</p>{{ end -}}
+  </div>
+  {{- end -}}
+  {{- if or $d.viewAll $carousel -}}
+  <div class="avdeb__tools">
+    {{- with $d.viewAll -}}
+    <a class="avdeb__all" href="{{ . }}" rel="{{ cond (findRE `[?&]ref=` .) "sponsored noopener" "noopener" }}"{{ with $target }} target="{{ . }}"{{ end }}>{{ i18n "avdeb_view_all" | default "View all" }}<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    {{- end -}}
+    {{- if $carousel -}}
+    <div class="avdeb__nav"><button type="button" class="avdeb__navbtn" data-avdeb-prev aria-label="{{ i18n "avdeb_previous" | default "Previous products" }}" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="avdeb__navbtn" data-avdeb-next aria-label="{{ i18n "avdeb_next" | default "Next products" }}" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    {{- end -}}
+  </div>
+  {{- end -}}
+</header>
+{{- end -}}
+<ul class="avdeb__items" role="list"{{ if $carousel }} data-avdeb-track tabindex="0" aria-label="{{ $label }} — {{ i18n "avdeb_scroll" | default "scroll for more" }}"{{ end }}>
+{{- range $i, $c := $cards -}}
+  {{- $cc := slice "avdeb-card" -}}
+  {{- if and $featuredFirst (eq $i 0) }}{{ $cc = $cc | append "avdeb-card--featured" }}{{ end -}}
+  {{- if and $single (eq $o.variant "hero") }}{{ $cc = $cc | append "avdeb-card--hero" }}{{ end -}}
+  {{- $badge := cond $single $o.badge "" -}}
+<li class="avdeb__item"><article class="{{ delimit $cc " " }}">
+<div class="avdeb-card__media">
+  {{- with $c.image -}}
+  <img src="{{ . }}" alt="{{ $c.title }}" width="{{ $c.width }}" height="{{ $c.height }}" loading="{{ cond $single "eager" "lazy" }}" decoding="async">
+  {{- else -}}
+  <svg class="avdeb-card__placeholder" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z M4 7.5l8 4.5 8-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+  {{- end -}}
+  {{- if or $badge $c.discount $c.isNew -}}
+  <div class="avdeb-card__badges" aria-hidden="true">
+    {{- with $badge }}<span class="avdeb-badge avdeb-badge--pick">{{ . }}</span>{{ end -}}
+    {{- with $c.discount }}<span class="avdeb-badge avdeb-badge--sale">−{{ . }}%</span>{{ end -}}
+    {{- if $c.isNew }}<span class="avdeb-badge">{{ i18n "avdeb_new" | default "New" }}</span>{{ end -}}
+  </div>
+  {{- end -}}
+</div>
+<div class="avdeb-card__body"><div class="avdeb-card__main">
+  {{- with $c.creator }}<p class="avdeb-card__by">{{ i18n "avdeb_by" | default "by" }} {{ . }}</p>{{ end -}}
+  {{- $link := printf "<a class=\"avdeb-card__link\" href=\"%s\" rel=\"%s\"%s>%s</a>" ($c.href | htmlEscape) $c.rel (cond (ne $c.target "") (printf " target=\"%s\"" $c.target) "") ($c.title | htmlEscape) -}}
+  {{- printf "<h%d class=\"avdeb-card__title\">%s</h%d>" $hc $link $hc | safeHTML -}}
+  {{- if and $single $o.note }}<p class="avdeb-card__note">{{ $o.note }}</p>{{ end -}}
+</div><div class="avdeb-card__footer">
+  {{- if $c.price -}}
+  <p class="avdeb-card__price">{{ with $c.compareAt }}<del><span class="avdeb-sr">{{ i18n "avdeb_was" | default "Was" }} </span>{{ . }}</del>{{ end }}<span>{{ if $c.compareAt }}<span class="avdeb-sr">{{ i18n "avdeb_now" | default "now" }} </span>{{ end }}{{ $c.price }}</span></p>
+  {{- end -}}
+  <span class="avdeb-card__cta" aria-hidden="true"><span class="avdeb-card__cta-label">{{ $o.ctalabel }}</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9.5M8.5 4 12.5 8l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+</div></div></article></li>
+{{- end -}}
+</ul>
+{{- with $d.disclosure }}<p class="avdeb__disclosure"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v4M8 4.8v.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>{{ . }}</p>{{ end -}}
+</section>
+{{- end -}}

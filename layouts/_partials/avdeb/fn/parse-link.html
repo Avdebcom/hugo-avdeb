@@ -1,0 +1,18 @@
+{{- /* value → (dict "kind" "creator|tag|handle" "value" slug) for /creators/x/, /category/x/, /store/x/ links, else false. */ -}}
+{{- $raw := trim (string .) " " -}}
+{{- $path := "" -}}
+{{- $r := false -}}
+{{- if and (hasPrefix $raw "/") (not (hasPrefix $raw "//")) -}}
+  {{- $path = $raw -}}
+{{- else if findRE `(?i)^(https?://)?(www\.)?avdeb\.com(/|$)` $raw -}}
+  {{- $path = replaceRE `(?i)^(https?://)?(www\.)?avdeb\.com` "" $raw -}}
+{{- end -}}
+{{- $path = index (split (index (split $path "#") 0) "?") 0 -}}
+{{- $segs := slice -}}
+{{- range split $path "/" }}{{ if ne . "" }}{{ $segs = $segs | append . }}{{ end }}{{ end -}}
+{{- if ge (len $segs) 2 -}}
+  {{- $kind := index (dict "creators" "creator" "category" "tag" "store" "handle") (lower (index $segs 0)) -}}
+  {{- $value := partial "avdeb/fn/slug.html" (index $segs 1) -}}
+  {{- if and $kind $value }}{{ $r = dict "kind" $kind "value" $value }}{{ end -}}
+{{- end -}}
+{{- return $r -}}

@@ -1,0 +1,4 @@
+# AVDEB Products — Hugo module. https://github.com/Avdebcom/hugo-avdeb
+[module]
+  [module.hugoVersion]
+    min = "0.146.0"

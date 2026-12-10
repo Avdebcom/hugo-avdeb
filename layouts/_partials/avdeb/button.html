@@ -1,0 +1,20 @@
+{{- /*
+  {{ partial "avdeb/button.html" (dict "href" "/creators/cleo/" "label" "Visit my shop" "variant" "outline" "align" "center") }}
+  A call-to-action link to an avdeb.com page, carrying your referral code.
+*/ -}}
+{{- $s := partialCached "avdeb/fn/settings.html" . site.Language.Lang -}}
+{{- $v := partial "avdeb/fn/normalize.html" (. | default dict) -}}
+{{- $href := index $v "href" | default (index $v "value") | default "/" -}}
+{{- $url := partial "avdeb/fn/link.html" (dict "v" $href "ref" $s.refcode) -}}
+{{- if not $url -}}
+  {{- printf "<!-- AVDEB Button: not an avdeb.com link -->" | safeHTML -}}
+  {{- warnf "AVDEB: avdeb-button href %q is not an avdeb.com link" $href -}}
+{{- else -}}
+  {{- $label := partial "avdeb/fn/text.html" (dict "v" (index $v "label" | default (index $v "text")) "max" 80 "d" (i18n "avdeb_shop" | default "Shop on AVDEB")) -}}
+  {{- $variant := partial "avdeb/fn/oneof.html" (dict "v" (index $v "variant" | default (index $v "style")) "in" (slice "solid" "outline" "link") "d" "solid") -}}
+  {{- $align := partial "avdeb/fn/oneof.html" (dict "v" (index $v "align") "in" (slice "start" "center" "end") "d" "start") -}}
+  {{- $newtab := partial "avdeb/fn/bool.html" (dict "v" (index $v "newtab") "d" $s.newtab) -}}
+  {{- $accent := partial "avdeb/fn/color.html" (index $v "accentcolor") | default $s.accentcolor -}}
+  {{- partial "avdeb/assets.html" (dict "settings" $s "carousel" false "where" "body") -}}
+<p class="avdeb-cta avdeb-cta--{{ $align }}"{{ with $accent }} style="{{ print "--_avdeb-accent:" . | safeCSS }}"{{ end }}><a class="avdeb-btn avdeb-btn--{{ $variant }}" href="{{ $url }}" rel="{{ cond (findRE `[?&]ref=` $url) "sponsored noopener" "noopener" }}"{{ if $newtab }} target="_blank"{{ end }}>{{ $label }}<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9.5M8.5 4 12.5 8l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+{{- end -}}

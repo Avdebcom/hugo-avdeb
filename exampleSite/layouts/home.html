@@ -1,0 +1,5 @@
+{{ define "main" }}<h1>{{ site.Title }}</h1>
+{{ partial "avdeb/products.html" (dict "q" "coffee" "layout" "grid" "limit" 3 "heading" "From a template partial") }}
+<ul>{{ range partial "avdeb/cards.html" (dict "q" "sticker" "limit" 3) }}<li><a href="{{ .href }}" rel="{{ .rel }}">{{ .title }}</a> — {{ .price }}</li>{{ end }}</ul>
+{{ partial "avdeb/button.html" (dict "href" "/category/stickers/" "label" "All stickers") }}
+{{ range site.RegularPages }}<p><a href="{{ .RelPermalink }}">{{ .Title }}</a></p>{{ end }}{{ end }}

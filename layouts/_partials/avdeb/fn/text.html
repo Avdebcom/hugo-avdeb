@@ -1,0 +1,3 @@
+{{- /* (dict "v" value "max" n "d" fallback) → single-line text, trimmed and cut to max characters. */ -}}
+{{- $s := substr (trim (replaceRE `\s+` " " (string .v)) " ") 0 .max -}}
+{{- return (cond (ne $s "") $s (.d | default "")) -}}

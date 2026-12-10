@@ -1,0 +1,14 @@
+{{- /*
+  The stylesheet and the carousel script, fingerprinted. Embeds add them next to themselves unless
+  params.avdeb.assets is "head" (you call partial "avdeb/head.html" in <head>) or "none".
+  (dict "settings" s "carousel" bool "where" "body|head")
+*/ -}}
+{{- $mode := .settings.assets -}}
+{{- if or (and (eq .where "body") (eq $mode "auto")) (eq .where "head") -}}
+  {{- $css := resources.Get "avdeb/avdeb.css" | minify | fingerprint -}}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}" crossorigin="anonymous">
+  {{- if or .carousel (eq .where "head") -}}
+    {{- $js := resources.Get "avdeb/avdeb.js" | minify | fingerprint }}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" crossorigin="anonymous" defer></script>
+  {{- end -}}
+{{- end -}}

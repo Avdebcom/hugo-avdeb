@@ -1,0 +1,7 @@
+{{- /*
+  {{< avdeb-product url="https://avdeb.com/…" … >}}  or  {{< avdeb-product "https://avdeb.com/…" >}}
+  See https://github.com/Avdebcom/hugo-avdeb#shortcodes for every parameter.
+*/ -}}
+{{- $p := dict -}}
+{{- if .IsNamedParams }}{{ $p = .Params }}{{ else }}{{ with .Get 0 }}{{ $p = dict "url" . }}{{ end }}{{ end -}}
+{{- partial "avdeb/embed.html" (dict "params" $p "kind" "product") -}}

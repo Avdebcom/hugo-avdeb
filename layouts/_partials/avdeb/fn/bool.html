@@ -1,0 +1,10 @@
+{{- /* (dict "v" value "d" fallback) → bool. Accepts true/false, 1/0, yes/no, on/off. */ -}}
+{{- $r := .d -}}
+{{- $t := printf "%T" .v -}}
+{{- if eq $t "bool" -}}
+  {{- $r = .v -}}
+{{- else if ne $t "<nil>" -}}
+  {{- $s := lower (trim (string .v) " ") -}}
+  {{- if in (slice "1" "true" "yes" "on") $s }}{{ $r = true }}{{ else if in (slice "0" "false" "no" "off") $s }}{{ $r = false }}{{ end -}}
+{{- end -}}
+{{- return $r -}}

@@ -1,0 +1,3 @@
+{{- /* value → true for https://avdeb.com/… (or www.) links only: no other host, user, port or odd characters. */ -}}
+{{- $s := string . -}}
+{{- return (and (findRE `(?i)^https://(www\.)?avdeb\.com([/?#]|$)` $s) (not (findRE `[\s"'<>\\\x00-\x1f\x7f]` $s))) -}}

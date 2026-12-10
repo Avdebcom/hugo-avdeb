@@ -1,0 +1,20 @@
+{{- /* (dict "v" normalized-attributes "base" fallback-display) → validated display options. */ -}}
+{{- $v := .v -}}
+{{- $d := .base -}}
+{{- $theme := index $v "theme" -}}
+{{- if eq (lower (string $theme)) "inherit" }}{{ $theme = "site" }}{{ end -}}
+{{- $accent := partial "avdeb/fn/color.html" (index $v "accentcolor") | default (partial "avdeb/fn/color.html" $d.accentcolor) -}}
+{{- return (dict
+  "layout" (partial "avdeb/fn/oneof.html" (dict "v" (index $v "layout") "in" (slice "grid" "carousel" "list" "spotlight") "d" $d.layout))
+  "columns" (partial "avdeb/fn/int.html" (dict "v" (index $v "columns") "min" 1 "max" 6 "d" $d.columns))
+  "cardstyle" (partial "avdeb/fn/oneof.html" (dict "v" (index $v "cardstyle") "in" (slice "elevated" "outline" "minimal") "d" $d.cardstyle))
+  "theme" (partial "avdeb/fn/oneof.html" (dict "v" $theme "in" (slice "site" "light" "dark" "auto") "d" $d.theme))
+  "accentcolor" $accent
+  "radius" (partial "avdeb/fn/int.html" (dict "v" (index $v "radius") "min" 0 "max" 32 "d" $d.radius))
+  "imageratio" (partial "avdeb/fn/oneof.html" (dict "v" (index $v "imageratio") "in" (slice "square" "portrait" "landscape") "d" $d.imageratio))
+  "ctalabel" (partial "avdeb/fn/text.html" (dict "v" (index $v "ctalabel") "max" 40 "d" $d.ctalabel))
+  "showprice" (partial "avdeb/fn/bool.html" (dict "v" (index $v "showprice") "d" $d.showprice))
+  "showcreator" (partial "avdeb/fn/bool.html" (dict "v" (index $v "showcreator") "d" $d.showcreator))
+  "showbadges" (partial "avdeb/fn/bool.html" (dict "v" (index $v "showbadges") "d" $d.showbadges))
+  "newtab" (partial "avdeb/fn/bool.html" (dict "v" (index $v "newtab") "d" $d.newtab))
+) -}}

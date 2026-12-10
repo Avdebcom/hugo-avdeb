@@ -1,0 +1,16 @@
+{{- /*
+  Optional, with params.avdeb.assets = "head": put {{ partial "avdeb/head.html" . }} in your <head>.
+  It loads the stylesheet and carousel script on pages whose content uses an avdeb shortcode, or whose
+  front matter has `avdeb: true` (for pages that use the partials in their layout).
+  {{ partial "avdeb/head.html" (dict "always" true) }} loads them on every page.
+*/ -}}
+{{- $s := partialCached "avdeb/fn/settings.html" . site.Language.Lang -}}
+{{- $needed := true -}}
+{{- if reflect.IsMap . -}}
+  {{- $needed = partial "avdeb/fn/bool.html" (dict "v" .always "d" true) -}}
+{{- else -}}
+  {{- $needed = or (.HasShortcode "avdeb-products") (.HasShortcode "avdeb-product") (.HasShortcode "avdeb-button") (partial "avdeb/fn/bool.html" (dict "v" .Params.avdeb "d" false)) -}}
+{{- end -}}
+{{- if and $needed (ne $s.assets "none") (ne $s.assets "false") -}}
+  {{- partial "avdeb/assets.html" (dict "settings" $s "carousel" true "where" "head") -}}
+{{- end -}}

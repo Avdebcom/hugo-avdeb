@@ -1,0 +1,16 @@
+{{- /*
+  Attribute map → canonical keys: "card-style", "card_style" and "cardStyle" all become "cardstyle".
+  Aliases: url/link/search/id → value, accent → accentcolor, ratio → imageratio, cols → columns,
+  count → limit, buttontext → ctalabel, show → mode. Empty strings and "default" are dropped so the
+  site setting applies.
+*/ -}}
+{{- $aliases := dict "url" "value" "link" "value" "search" "value" "id" "value" "show" "mode" "buttontext" "ctalabel" "accent" "accentcolor" "ratio" "imageratio" "cols" "columns" "count" "limit" "embedlayout" "layout" -}}
+{{- $out := dict -}}
+{{- range $k, $v := . -}}
+  {{- $flat := replace (replace (lower (string $k)) "-" "") "_" "" -}}
+  {{- $key := index $aliases $flat | default $flat -}}
+  {{- $t := printf "%T" $v -}}
+  {{- $empty := or (eq $t "<nil>") (and (eq $t "string") (in (slice "" "default") (lower (trim $v " ")))) -}}
+  {{- if and (not $empty) (not (isset $out $key)) }}{{ $out = merge $out (dict $key $v) }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

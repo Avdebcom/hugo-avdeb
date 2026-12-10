@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+jobs:
+  hugo:
+    name: Hugo ${{ matrix.hugo }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        hugo: ["0.146.0", "latest"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: ${{ matrix.hugo }}
+      - run: hugo version
+      - name: Build exampleSite against the live AVDEB API and check the output
+        run: tests/check.sh

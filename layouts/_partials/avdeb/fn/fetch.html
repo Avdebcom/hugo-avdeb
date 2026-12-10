@@ -1,0 +1,87 @@
+{{- /*
+  (dict "query" (dict "creator" … "tag" … "type" … "handle" … "q" … "limit" n) "settings" s)
+    → (dict "products" [...] "ref" code "error" msg)
+
+  GET https://api.avdeb.com/v1/catalog/products at build time. Responses go through Hugo's file cache
+  (getresource): each answer is reused for cacheMinutes, and if AVDEB can't be reached the previous
+  answer is used. A failed build never shows broken markup — the embed is simply left out, with a
+  warning in the build log.
+*/ -}}
+{{- $s := .settings -}}
+{{- $q := .query -}}
+{{- $params := dict "limit" (string $q.limit) -}}
+{{- range $k := slice "creator" "tag" "type" "handle" "q" -}}
+  {{- with index $q $k }}{{ $params = merge $params (dict $k (string .)) }}{{ end -}}
+{{- end -}}
+{{- if and (eq $s.apikey "") $s.refcode }}{{ $params = merge $params (dict "ref" $s.refcode) }}{{ end -}}
+{{- $url := print "https://api.avdeb.com/v1/catalog/products?" (collections.Querify $params) -}}
+
+{{- $headers := dict "Accept" "application/json" "User-Agent" "hugo-avdeb/1.0.0" -}}
+{{- with $s.apikey }}{{ $headers = merge $headers (dict "Authorization" (print "Bearer " .)) }}{{ end -}}
+{{- $identity := cond (ne $s.apikey "") (print "k:" (hash.FNV32a $s.apikey)) (print "r:" $s.refcode) -}}
+{{- $window := mul $s.cacheminutes 60 -}}
+{{- $bucket := div now.Unix $window -}}
+
+{{- $json := false -}}
+{{- $error := "" -}}
+{{- range $i, $b := slice $bucket (sub $bucket 1) -}}
+  {{- if not $json -}}
+    {{- $key := print "avdeb|" $url "|" $identity "|" $b -}}
+    {{- with try (resources.GetRemote $url (dict "headers" $headers "key" $key)) -}}
+      {{- with .Err -}}
+        {{- $error = replaceRE `^(?s).*error calling GetRemote: ` "" (string .) -}}
+      {{- else with .Value -}}
+        {{- with try (transform.Unmarshal .) -}}
+          {{- if and (not .Err) (reflect.IsMap .Value) }}{{ $json = .Value }}{{ else }}{{ $error = "unexpected response from AVDEB" }}{{ end -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $error = "not found" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $products := slice -}}
+{{- $ref := "" -}}
+{{- if $json -}}
+  {{- $error = "" -}}
+  {{- $seen := dict -}}
+  {{- range $json.products -}}
+    {{- if reflect.IsMap . -}}
+      {{- $handle := partial "avdeb/fn/slug.html" .handle -}}
+      {{- $title := substr (trim (replaceRE `[\x00-\x1f\x7f]+` " " (string .title)) " ") 0 200 -}}
+      {{- $url := string .url -}}
+      {{- if and $handle $title (partial "avdeb/fn/is-avdeb-url.html" $url) (not (isset $seen $handle)) -}}
+        {{- $seen = merge $seen (dict $handle true) -}}
+        {{- $image := string .image -}}
+        {{- if or (not (hasPrefix $image "https://")) (findRE `[\s"'<>]` $image) }}{{ $image = "" }}{{ end -}}
+        {{- $price := false -}}
+        {{- with .price }}{{ if and (in (slice "int" "int64" "float64") (printf "%T" .)) (ge (float .) 0) }}{{ $price = float . }}{{ end }}{{ end -}}
+        {{- if and (eq (printf "%T" .price) "float64") (eq (float .price) 0.0) }}{{ $price = 0.0 }}{{ end -}}
+        {{- $compare := false -}}
+        {{- with .compare_at_price }}{{ if and (in (slice "int" "int64" "float64") (printf "%T" .)) (gt (float .) 0) }}{{ $compare = float . }}{{ end }}{{ end -}}
+        {{- $currency := upper (string .currency) -}}
+        {{- if not (findRE `^[A-Z]{3}$` $currency) }}{{ $currency = "USD" }}{{ end -}}
+        {{- $creator := false -}}
+        {{- with .creator -}}
+          {{- if reflect.IsMap . -}}
+            {{- $slug := partial "avdeb/fn/slug.html" .slug -}}
+            {{- if $slug -}}
+              {{- $curl := string .url -}}
+              {{- $creator = dict "slug" $slug "name" (substr (trim (string .name) " ") 0 120 | default $slug) "url" (cond (partial "avdeb/fn/is-avdeb-url.html" $curl) $curl "") -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $products = $products | append (dict
+          "handle" $handle "title" $title "url" $url "image" $image
+          "price" $price "compareAt" $compare "currency" $currency
+          "creator" $creator "createdAt" (string .created_at)
+        ) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $ref = partial "avdeb/fn/ref.html" $json.ref -}}
+  {{- if and (eq $ref "") (eq $s.apikey "") }}{{ $ref = $s.refcode }}{{ end -}}
+{{- end -}}
+{{- if $error }}{{ warnf "AVDEB: couldn't load products (%s): %s" $url $error }}{{ end -}}
+{{- return (dict "products" $products "ref" $ref "error" $error) -}}

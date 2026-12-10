@@ -1,0 +1,13 @@
+# Copy any of these into your site's i18n/<lang>.toml to translate or reword the embeds.
+avdeb_view_product = "View product"
+avdeb_view_all = "View all"
+avdeb_by = "by"
+avdeb_new = "New"
+avdeb_was = "Was"
+avdeb_now = "now"
+avdeb_previous = "Previous products"
+avdeb_next = "Next products"
+avdeb_scroll = "scroll for more"
+avdeb_products = "AVDEB products"
+avdeb_shop = "Shop on AVDEB"
+avdeb_disclosure = "As an AVDEB affiliate, I earn a commission from qualifying purchases."

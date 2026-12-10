@@ -1,0 +1,124 @@
+{{- /*
+  (dict "params" attributes "kind" "products|product") → everything an embed needs:
+  (dict "options" o "query" q "products" [...] "cards" [...] "ref" code "viewAll" url "disclosure" text "error" msg)
+  Use it for your own markup: see partial "avdeb/cards.html".
+*/ -}}
+{{- $s := partialCached "avdeb/fn/settings.html" . site.Language.Lang -}}
+{{- $v := partial "avdeb/fn/normalize.html" (.params | default dict) -}}
+
+{{- /* Explicit filters are shorthands: creator="…", tag="…", type="…", q="…" set the source; handle/product mean one product. */ -}}
+{{- range $k, $src := dict "creator" "creator" "tag" "tag" "type" "type" "q" "search" -}}
+  {{- with index $v $k }}{{ if not (isset $v "value") }}{{ $v = merge $v (dict "source" $src "value" .) }}{{ end }}{{ end -}}
+{{- end -}}
+{{- range $k := slice "handle" "product" -}}
+  {{- with index $v $k }}{{ $v = merge $v (dict "mode" "product" "value" .) }}{{ end -}}
+{{- end -}}
+{{- if eq .kind "product" }}{{ $v = merge $v (dict "mode" "product") }}{{ end -}}
+
+{{- $o := partial "avdeb/fn/display.html" (dict "v" $v "base" $s) -}}
+{{- if partial "avdeb/fn/bool.html" (dict "v" (index $v "hideprice") "d" false) }}{{ $o = merge $o (dict "showprice" false) }}{{ end -}}
+{{- if partial "avdeb/fn/bool.html" (dict "v" (index $v "hidecreator") "d" false) }}{{ $o = merge $o (dict "showcreator" false) }}{{ end -}}
+{{- $o = merge $o (dict
+  "mode" (partial "avdeb/fn/oneof.html" (dict "v" (index $v "mode") "in" (slice "collection" "product") "d" "collection"))
+  "source" (partial "avdeb/fn/oneof.html" (dict "v" (index $v "source") "in" (slice "auto" "creator" "tag" "type" "search" "newest") "d" "auto"))
+  "value" (partial "avdeb/fn/text.html" (dict "v" (index $v "value") "max" 300))
+  "limit" (partial "avdeb/fn/int.html" (dict "v" (index $v "limit") "min" 1 "max" 48 "d" 6))
+  "variant" (partial "avdeb/fn/oneof.html" (dict "v" (index $v "variant") "in" (slice "card" "horizontal" "hero") "d" "horizontal"))
+  "badge" (partial "avdeb/fn/text.html" (dict "v" (index $v "badge") "max" 40))
+  "note" (partial "avdeb/fn/text.html" (dict "v" (index $v "note") "max" 600))
+  "heading" (partial "avdeb/fn/text.html" (dict "v" (index $v "heading") "max" 120))
+  "intro" (partial "avdeb/fn/text.html" (dict "v" (index $v "intro") "max" 400))
+  "viewall" (partial "avdeb/fn/bool.html" (dict "v" (index $v "viewall") "d" true))
+  "level" (partial "avdeb/fn/int.html" (dict "v" (index $v "level") "min" 2 "max" 5 "d" 2))
+) -}}
+
+{{- /* The catalog query. */ -}}
+{{- $raw := $o.value -}}
+{{- $link := partial "avdeb/fn/parse-link.html" $raw -}}
+{{- $q := dict -}}
+{{- if eq $o.mode "product" -}}
+  {{- $handle := "" -}}
+  {{- if $link }}{{ if eq $link.kind "handle" }}{{ $handle = $link.value }}{{ end }}{{ else if not (findRE `[/.:]` $raw) }}{{ $handle = partial "avdeb/fn/slug.html" $raw }}{{ end -}}
+  {{- with $handle }}{{ $q = dict "handle" . }}{{ end -}}
+  {{- $q = merge $q (dict "limit" 1) -}}
+{{- else -}}
+  {{- $q = dict "limit" (int (math.Min $o.limit $s.maxlimit)) -}}
+  {{- $slugFor := dict -}}
+  {{- $src := $o.source -}}
+  {{- if in (slice "creator" "tag") $src -}}
+    {{- $val := "" -}}
+    {{- if $link }}{{ if eq $link.kind $src }}{{ $val = $link.value }}{{ end }}{{ else }}{{ $val = partial "avdeb/fn/slug.html" $raw }}{{ end -}}
+    {{- with $val }}{{ $q = merge $q (dict $src .) }}{{ end -}}
+  {{- else if eq $src "type" -}}
+    {{- with substr (trim (replaceRE `\s+` " " (replaceRE `[^\p{L}\p{N} &'-]+` "" $raw)) " ") 0 40 }}{{ $q = merge $q (dict "type" .) }}{{ end -}}
+  {{- else if eq $src "search" -}}
+    {{- with substr (trim (replaceRE `\s+` " " $raw) " ") 0 100 }}{{ $q = merge $q (dict "q" .) }}{{ end -}}
+  {{- else if eq $src "auto" -}}
+    {{- if $link -}}
+      {{- $q = merge $q (dict $link.kind $link.value) -}}
+      {{- if eq $link.kind "handle" }}{{ $q = merge $q (dict "limit" 1) }}{{ end -}}
+    {{- else -}}
+      {{- with substr (trim (replaceRE `\s+` " " $raw) " ") 0 100 }}{{ $q = merge $q (dict "q" .) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $res := dict "products" slice "ref" "" "error" "" -}}
+{{- if or (ne $o.mode "product") (isset $q "handle") -}}
+  {{- $res = partial "avdeb/fn/fetch.html" (dict "query" $q "settings" $s) -}}
+{{- else -}}
+  {{- warnf "AVDEB: avdeb-product needs a product link or handle, got %q" $raw -}}
+{{- end -}}
+{{- $products := $res.products -}}
+{{- if eq $o.mode "product" }}{{ $products = first 1 $products }}{{ end -}}
+
+{{- /* Cards: ready-to-print values. */ -}}
+{{- $sizes := dict "square" (slice 600 600) "portrait" (slice 600 750) "landscape" (slice 600 450) -}}
+{{- $size := index $sizes $o.imageratio -}}
+{{- $cards := slice -}}
+{{- range $products -}}
+  {{- $price := "" -}}
+  {{- $compareAt := "" -}}
+  {{- $discount := 0 -}}
+  {{- $digits := cond (eq .currency "JPY") 0 2 -}}
+  {{- if and $o.showprice (ne (printf "%T" .price) "bool") -}}
+    {{- $price = lang.FormatCurrency $digits .currency .price -}}
+    {{- if and (ne (printf "%T" .compareAt) "bool") (gt .compareAt .price) -}}
+      {{- $compareAt = lang.FormatCurrency $digits .currency .compareAt -}}
+      {{- if $o.showbadges -}}
+        {{- $pct := int (math.Round (mul (sub 1 (div .price .compareAt)) 100)) -}}
+        {{- if and (ge $pct 1) (lt $pct 100) }}{{ $discount = $pct }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $isNew := false -}}
+  {{- if and $o.showbadges .createdAt -}}
+    {{- with try (time.AsTime .createdAt) -}}
+      {{- if not .Err }}{{ $age := (now.Sub .Value).Hours }}{{ if and (ge $age 0) (lt $age 336) }}{{ $isNew = true }}{{ end }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $creator := "" -}}
+  {{- if and $o.showcreator .creator }}{{ $creator = .creator.name }}{{ end -}}
+  {{- $cards = $cards | append (dict
+    "href" .url
+    "rel" (cond (findRE `[?&]ref=` .url) "sponsored noopener" "noopener")
+    "target" (cond $o.newtab "_blank" "")
+    "title" .title "image" .image "width" (index $size 0) "height" (index $size 1)
+    "price" $price "compareAt" $compareAt "discount" $discount "isNew" $isNew
+    "creator" $creator "handle" .handle
+  ) -}}
+{{- end -}}
+
+{{- /* "View all" for a creator or category embed. */ -}}
+{{- $viewAll := "" -}}
+{{- if and (ne $o.mode "product") $o.viewall (not (isset $q "handle")) (not (isset $q "q")) (not (isset $q "type")) -}}
+  {{- if and (isset $q "creator") (not (isset $q "tag")) -}}
+    {{- range $products }}{{ if and (not $viewAll) .creator (eq .creator.slug (index $q "creator")) .creator.url }}{{ $viewAll = .creator.url }}{{ end }}{{ end -}}
+    {{- if not $viewAll }}{{ $viewAll = partial "avdeb/fn/link.html" (dict "v" (print "/creators/" (index $q "creator") "/") "ref" $res.ref) }}{{ end -}}
+  {{- else if and (isset $q "tag") (not (isset $q "creator")) -}}
+    {{- $viewAll = partial "avdeb/fn/link.html" (dict "v" (print "/category/" (index $q "tag") "/") "ref" $res.ref) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $disclosure := cond (and $s.showdisclosure (ne $res.ref "")) $s.disclosuretext "" -}}
+{{- return (dict "options" $o "settings" $s "query" $q "products" $products "cards" $cards "ref" $res.ref "viewAll" $viewAll "disclosure" $disclosure "error" $res.error) -}}

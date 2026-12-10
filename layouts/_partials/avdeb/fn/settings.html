@@ -1,0 +1,28 @@
+{{- /*
+  Site-wide settings from [params.avdeb] plus the environment. Call with partialCached (keyed by
+  language) — it is the same for every embed.
+    HUGO_AVDEB_SECRET_KEY  secret key (avdeb_sk_…), never put it in your config file
+    HUGO_AVDEB_REF_CODE    referral code (or params.avdeb.refCode)
+*/ -}}
+{{- $p := partial "avdeb/fn/normalize.html" (site.Params.avdeb | default dict) -}}
+{{- $defaults := dict "layout" "grid" "columns" 3 "cardstyle" "elevated" "theme" "site" "accentcolor" "" "radius" 16 "imageratio" "square" "ctalabel" (i18n "avdeb_view_product" | default "View product") "showprice" true "showcreator" true "showbadges" true "newtab" false -}}
+{{- $display := partial "avdeb/fn/display.html" (dict "v" $p "base" $defaults) -}}
+{{- $key := trim (getenv "HUGO_AVDEB_SECRET_KEY") " \n" -}}
+{{- if and $key (not (findRE `^avdeb_sk_[A-Za-z0-9]{32}$` $key)) -}}
+  {{- if hasPrefix $key "avdeb_pk_" -}}
+    {{- warnf "AVDEB: HUGO_AVDEB_SECRET_KEY holds a publishable key (avdeb_pk_…). Use a secret key (avdeb_sk_…) from the partner dashboard; ignoring it." -}}
+  {{- else -}}
+    {{- warnf "AVDEB: HUGO_AVDEB_SECRET_KEY doesn't look like a secret key (avdeb_sk_ + 32 letters/digits); ignoring it." -}}
+  {{- end -}}
+  {{- $key = "" -}}
+{{- end -}}
+{{- $ref := partial "avdeb/fn/ref.html" (index $p "refcode" | default (getenv "HUGO_AVDEB_REF_CODE")) -}}
+{{- return (merge $display (dict
+  "apikey" $key
+  "refcode" $ref
+  "maxlimit" (cond (ne $key "") 48 12)
+  "cacheminutes" (partial "avdeb/fn/int.html" (dict "v" (index $p "cacheminutes") "min" 5 "max" 10080 "d" 360))
+  "showdisclosure" (partial "avdeb/fn/bool.html" (dict "v" (index $p "showdisclosure") "d" true))
+  "disclosuretext" (partial "avdeb/fn/text.html" (dict "v" (index $p "disclosuretext") "max" 300 "d" (i18n "avdeb_disclosure" | default "As an AVDEB affiliate, I earn a commission from qualifying purchases.")))
+  "assets" (partial "avdeb/fn/oneof.html" (dict "v" (index $p "assets") "in" (slice "auto" "head" "none" "false") "d" "auto"))
+)) -}}

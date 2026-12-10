@@ -1,0 +1,26 @@
+{{- /* (dict "v" link-or-path "ref" code) → absolute avdeb.com URL with ?ref= set, or "" for anything off-site. */ -}}
+{{- $raw := trim (string .v) " " -}}
+{{- $out := "" -}}
+{{- if and (hasPrefix $raw "/") (not (hasPrefix $raw "//")) -}}
+  {{- $raw = print "https://avdeb.com" $raw -}}
+{{- else if findRE `(?i)^(www\.)?avdeb\.com(/|$)` $raw -}}
+  {{- $raw = print "https://" $raw -}}
+{{- end -}}
+{{- if and (ne $raw "") (partial "avdeb/fn/is-avdeb-url.html" $raw) -}}
+  {{- $out = $raw -}}
+  {{- $code := partial "avdeb/fn/ref.html" .ref -}}
+  {{- if $code -}}
+    {{- $frag := "" -}}
+    {{- with findRESubmatch `^([^#]*)(#.*)$` $out 1 }}{{ $out = index (index . 0) 1 }}{{ $frag = index (index . 0) 2 }}{{ end -}}
+    {{- $base := index (split $out "?") 0 -}}
+    {{- $params := slice -}}
+    {{- with findRESubmatch `^[^?]*\?(.*)$` $out 1 -}}
+      {{- range split (index (index . 0) 1) "&" -}}
+        {{- if and (ne . "") (ne (index (split . "=") 0) "ref") }}{{ $params = $params | append . }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $params = $params | append (print "ref=" $code) -}}
+    {{- $out = print $base "?" (delimit $params "&") $frag -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

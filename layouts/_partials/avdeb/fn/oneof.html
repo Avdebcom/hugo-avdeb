@@ -1,0 +1,5 @@
+{{- /* (dict "v" value "in" (slice …) "d" fallback) → one of the allowed lower-case values. */ -}}
+{{- $r := .d -}}
+{{- $s := lower (trim (string .v) " ") -}}
+{{- if in .in $s }}{{ $r = $s }}{{ end -}}
+{{- return $r -}}

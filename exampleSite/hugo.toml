@@ -1,0 +1,13 @@
+# Example site for hugo-avdeb. Run from this folder: hugo server
+baseURL = "http://localhost:1313/"
+title = "Cleo's coffee corner"
+disableKinds = ["taxonomy", "term", "RSS", "sitemap"]
+
+[module]
+  # Uses the module from this repository. In your own site, leave this line out.
+  replacements = "github.com/Avdebcom/hugo-avdeb -> ../.."
+  [[module.imports]]
+    path = "github.com/Avdebcom/hugo-avdeb"
+
+[params.avdeb]
+  refCode = "YOURCODE"

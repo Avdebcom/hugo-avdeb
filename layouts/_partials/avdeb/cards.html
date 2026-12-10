@@ -1,0 +1,7 @@
+{{- /*
+  Your own markup: {{ range partial "avdeb/cards.html" (dict "tag" "stickers" "limit" 4) }} … {{ end }}
+  Each card: href (with your referral code), rel, target, title, image, width, height, price,
+  compareAt, discount, isNew, creator, handle. For everything else use partial "avdeb/data.html".
+*/ -}}
+{{- $d := partial "avdeb/data.html" (dict "params" . "kind" (cond (or (isset . "product") (isset . "handle")) "product" "products")) -}}
+{{- return $d.cards -}}
